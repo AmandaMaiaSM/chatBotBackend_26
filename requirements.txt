@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+python-multipart
+sqlmodel
+chromadb
+llama-index-core
+llama-index-embeddings-ollama
+llama-index-llms-ollama
+llama-index-vector-stores-chroma
+pdfplumber
+python-docx
+filetype
+python-dotenv
+fpdf2  # só usado por data/exemplos/gerar_exemplos.py, para gerar o PDF fictício de teste
