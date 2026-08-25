@@ -16,7 +16,7 @@ import unicodedata
 from datetime import datetime
 from typing import Literal, Optional
 
-Categoria = Literal["saudacao", "agradecimento", "vaga"]
+Categoria = Literal["saudacao", "agradecimento", "vaga", "pergunta_sobre_conversa"]
 
 SAUDACOES = {
     "oi",
@@ -59,6 +59,47 @@ PALAVRAS_INTERROGATIVAS = {
 # consideradas vagas demais para buscar na base sem chutar o assunto.
 LIMITE_PALAVRAS_VAGA = 3
 
+PALAVRAS_RESUMO_CONVERSA = {
+    "resume",
+    "resumo",
+    "recapitula",
+    "recapitule",
+    "relembra",
+    "relembre",
+    "sintetiza",
+    "sintetize",
+}
+
+PALAVRAS_REFERENCIA_CONVERSA = {
+    "conversa",
+    "conversamos",
+    "conversou",
+    "falamos",
+    "falou",
+    "perguntei",
+    "perguntamos",
+    "disse",
+    "dissemos",
+}
+
+# Frases inteiras pedindo um resumo/recapitulação da própria conversa — check
+# direto por substring, cobre variações que o par palavra-resumo + palavra-
+# referência abaixo não pegaria sozinho.
+FRASES_SOBRE_CONVERSA = {
+    "o que a gente conversou",
+    "o que a gente ja conversou",
+    "o que voce ja disse",
+    "o que voce disse",
+    "sobre o que conversamos",
+    "resumo da conversa",
+    "resumo da nossa conversa",
+    "resumo do que conversamos",
+    "do que a gente falou",
+    "o que ja foi dito",
+    "o que eu perguntei",
+    "o que a gente falou",
+}
+
 
 def _normalizar(texto: str) -> str:
     texto = unicodedata.normalize("NFKD", texto).encode("ascii", "ignore").decode()
@@ -66,6 +107,19 @@ def _normalizar(texto: str) -> str:
     texto = re.sub(r"[^\w\s]", "", texto)
     texto = re.sub(r"\s+", " ", texto)
     return texto
+
+
+def _construir_padrao_frases(frases: set[str]) -> re.Pattern:
+    """Casa uma ou mais frases do conjunto, separadas por espaço, do início ao
+    fim da string — cobre tanto "boa tarde" sozinho quanto "oi boa tarde"
+    (saudação composta, ex.: "oi, boa tarde!" já normalizado).
+    """
+    alternativas = "|".join(re.escape(f) for f in sorted(frases, key=len, reverse=True))
+    return re.compile(rf"^(?:{alternativas})(?:\s+(?:{alternativas}))*$")
+
+
+_PADRAO_SAUDACAO = _construir_padrao_frases(SAUDACOES)
+_PADRAO_AGRADECIMENTO = _construir_padrao_frases(AGRADECIMENTOS)
 
 
 def _eh_vaga(pergunta: str) -> bool:
@@ -80,12 +134,25 @@ def _eh_vaga(pergunta: str) -> bool:
     return not (set(tokens) & PALAVRAS_INTERROGATIVAS)
 
 
+def _eh_pergunta_sobre_conversa(pergunta: str) -> bool:
+    normalizado = _normalizar(pergunta)
+    if any(frase in normalizado for frase in FRASES_SOBRE_CONVERSA):
+        return True
+    tokens = set(normalizado.split())
+    # Exige as duas categorias juntas — só "resume" sozinho não basta, senão
+    # "resume o imposto seletivo" (uma pergunta de conteúdo normal) cairia
+    # aqui por engano em vez de ir pro RAG.
+    return bool(tokens & PALAVRAS_RESUMO_CONVERSA) and bool(tokens & PALAVRAS_REFERENCIA_CONVERSA)
+
+
 def classificar_conversa(pergunta: str) -> Optional[Categoria]:
     normalizado = _normalizar(pergunta)
-    if normalizado in SAUDACOES:
+    if _PADRAO_SAUDACAO.fullmatch(normalizado):
         return "saudacao"
-    if normalizado in AGRADECIMENTOS:
+    if _PADRAO_AGRADECIMENTO.fullmatch(normalizado):
         return "agradecimento"
+    if _eh_pergunta_sobre_conversa(pergunta):
+        return "pergunta_sobre_conversa"
     if _eh_vaga(pergunta):
         return "vaga"
     return None

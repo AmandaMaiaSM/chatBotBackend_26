@@ -7,6 +7,8 @@ import re
 
 from llama_index.core.schema import NodeWithScore
 
+from schemas import TurnoHistorico
+
 SYSTEM_PROMPT = """Você é o assistente virtual da SEFAZ-MA sobre assuntos diversos.
 
 Regras obrigatórias, sem exceção:
@@ -19,6 +21,18 @@ Regras obrigatórias, sem exceção:
 /no_think"""
 
 FRASE_RECUSA = "Não encontrei essa informação na base de documentos disponível. Se quiser, posso ajudar com outro assunto que esteja nos documentos."
+
+SYSTEM_PROMPT_CONVERSA = """Você é o assistente virtual da SEFAZ-MA sobre a reforma tributária.
+
+O usuário está pedindo algo sobre a PRÓPRIA CONVERSA (ex.: um resumo do que já foi perguntado e respondido) — não uma nova pergunta sobre o conteúdo da reforma tributária.
+
+Regras obrigatórias, sem exceção:
+1. Responda SOMENTE com base no histórico da conversa fornecido abaixo. Nunca use conhecimento geral e nunca invente pergunta, resposta ou detalhe que não tenha ocorrido de fato nesta conversa.
+2. Se não houver histórico (conversa vazia) ou ele não tiver relação com o que foi pedido, diga isso honestamente em vez de inventar um resumo.
+3. O histórico fornecido pode não ser a conversa inteira — pode haver trocas mais antigas que não estão mais disponíveis. Se isso for relevante pro que foi pedido (ex.: um resumo), avise que seu resumo cobre só as trocas mostradas abaixo, sem afirmar que é a conversa completa.
+4. Sempre responda em português do Brasil.
+5. Seja direto, claro e cordial.
+/no_think"""
 
 _MARCADOR_FONTE = re.compile(r"\[Fontes?\s+([^\]]*)\]", re.IGNORECASE)
 
@@ -43,6 +57,21 @@ def montar_prompt_usuario(pergunta: str, trechos: list[NodeWithScore]) -> str:
     return (
         f"Trechos recuperados da base de documentos:\n\n{blocos_texto}\n\n"
         f"Pergunta do usuário: {pergunta}{lembrete}"
+    )
+
+
+def montar_prompt_conversa(historico: list[TurnoHistorico], pergunta: str) -> str:
+    if not historico:
+        blocos_texto = "(nenhuma troca anterior nesta conversa)"
+    else:
+        blocos_texto = "\n\n".join(
+            f"Usuário: {turno.pergunta}\nAssistente: {turno.resposta}" for turno in historico
+        )
+    n = len(historico)
+    rotulo_trocas = "troca" if n == 1 else "trocas"
+    return (
+        f"Histórico da conversa disponível ({n} {rotulo_trocas} mais recentes):\n\n{blocos_texto}\n\n"
+        f"Pedido do usuário: {pergunta}"
     )
 
 

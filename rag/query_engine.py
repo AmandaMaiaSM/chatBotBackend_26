@@ -2,11 +2,13 @@
 assunto não for informado), monta o prompt e chama o LLM. Devolve resposta +
 fontes citadas.
 
-Três desfechos possíveis, nessa ordem de precedência:
-1. Esclarecimento — mensagem vaga (sem retrieval) ou pergunta que se encaixa em
+Quatro desfechos possíveis:
+1. Pergunta sobre a própria conversa (ex.: "resume o que a gente conversou") —
+   responde com base no `historico` recebido, sem busca vetorial.
+2. Esclarecimento — mensagem vaga (sem retrieval) ou pergunta que se encaixa em
    mais de uma coleção quando nenhum assunto foi escolhido (sem chamar o LLM).
-2. Recusa — o LLM não achou a resposta nos trechos recuperados.
-3. Resposta — citando só os trechos que o próprio modelo marcou como usados.
+3. Recusa — o LLM não achou a resposta nos trechos recuperados.
+4. Resposta — citando só os trechos que o próprio modelo marcou como usados.
 """
 from sqlmodel import Session
 
@@ -17,9 +19,11 @@ from rag.llm import obter_llm, remover_raciocinio_interno
 from rag.prompts import (
     FRASE_RECUSA,
     SYSTEM_PROMPT,
+    SYSTEM_PROMPT_CONVERSA,
     extrair_fontes,
     extrair_fontes_citadas,
     extrair_indices_citados,
+    montar_prompt_conversa,
     montar_prompt_usuario,
     remover_marcadores_citacao,
 )
@@ -74,6 +78,14 @@ def _detectar_colecoes_candidatas(por_colecao: dict[str, list]) -> list[str]:
     return empatadas if len(empatadas) >= 2 else []
 
 
+def _responder_sobre_conversa(historico: list[TurnoHistorico], pergunta: str) -> dict:
+    llm = obter_llm()
+    prompt_usuario = montar_prompt_conversa(historico, pergunta)
+    resposta_bruta = llm.complete(f"{SYSTEM_PROMPT_CONVERSA}\n\n{prompt_usuario}").text
+    resposta = remover_raciocinio_interno(resposta_bruta)
+    return {"resposta": resposta, "fontes": [], "tipo": "resposta"}
+
+
 def responder(
     session: Session,
     pergunta: str,
@@ -87,6 +99,8 @@ def responder(
         return {"resposta": conversa.saudacao_por_horario(), "fontes": [], "tipo": "resposta"}
     if categoria == "agradecimento":
         return {"resposta": conversa.mensagem_agradecimento(), "fontes": [], "tipo": "resposta"}
+    if categoria == "pergunta_sobre_conversa":
+        return _responder_sobre_conversa(historico or [], pergunta)
 
     llm = obter_llm()
 
