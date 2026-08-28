@@ -46,6 +46,21 @@ LIMITE_HISTORICO_CHAT = _env_int("LIMITE_HISTORICO_CHAT", 3)
 TAMANHO_MAX_UPLOAD_MB = _env_int("TAMANHO_MAX_UPLOAD_MB", 20)
 EXTENSOES_PERMITIDAS = {".pdf", ".docx"}
 
+# Autenticação do admin (Fase 3). Vazio por padrão de propósito: scripts que
+# importam config/db sem precisar de auth (ingest.py, reindexar_documentos.py)
+# não devem quebrar por isso — a validação acontece em seguranca.py, no
+# momento em que a chave é de fato usada (login/decodificação de token).
+ADMIN_USUARIO = os.getenv("ADMIN_USUARIO", "admin")
+ADMIN_SENHA_HASH = os.getenv("ADMIN_SENHA_HASH", "")
+
+JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "")
+JWT_ALGORITHM = os.getenv("JWT_ALGORITHM", "HS256")
+JWT_EXPIRA_MINUTOS = _env_int("JWT_EXPIRA_MINUTOS", 480)
+
+COOKIE_NOME = os.getenv("COOKIE_NOME", "chatbot_admin_token")
+COOKIE_SECURE = os.getenv("COOKIE_SECURE", "false").lower() == "true"
+COOKIE_SAMESITE = os.getenv("COOKIE_SAMESITE", "lax")
+
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 CHROMA_PATH.mkdir(parents=True, exist_ok=True)
 SQLITE_PATH.parent.mkdir(parents=True, exist_ok=True)

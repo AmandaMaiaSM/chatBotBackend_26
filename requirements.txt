@@ -12,3 +12,7 @@ python-docx
 filetype
 python-dotenv
 fpdf2  # só usado por data/exemplos/gerar_exemplos.py, para gerar o PDF fictício de teste
+
+# Autenticação do admin (Fase 3)
+pyjwt
+bcrypt

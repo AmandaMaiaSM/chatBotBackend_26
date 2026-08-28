@@ -67,3 +67,12 @@ class ChatResposta(BaseModel):
 
 class MensagemResposta(BaseModel):
     mensagem: str
+
+
+class LoginRequisicao(BaseModel):
+    usuario: str
+    senha: str
+
+
+class SessaoResposta(BaseModel):
+    usuario: str
